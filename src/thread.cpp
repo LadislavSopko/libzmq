@@ -28,6 +28,7 @@ static unsigned int __stdcall thread_routine (void *arg_)
 #endif
 {
     zmq::thread_t *self = static_cast<zmq::thread_t *> (arg_);
+    self->applySchedulingParameters ();
     self->applyThreadName ();
     self->_tfn (self->_arg);
     return 0;
@@ -76,8 +77,9 @@ void zmq::thread_t::stop ()
 void zmq::thread_t::setSchedulingParameters (
   int priority_, int scheduling_policy_, const std::set<int> &affinity_cpus_)
 {
-    // not implemented
-    LIBZMQ_UNUSED (priority_);
+    // Windows: the priority is a THREAD_PRIORITY_* value given to SetThreadPriority;
+    // the scheduling policy and the affinity are not implemented.
+    _thread_priority = priority_;
     LIBZMQ_UNUSED (scheduling_policy_);
     LIBZMQ_UNUSED (affinity_cpus_);
 }
@@ -85,7 +87,10 @@ void zmq::thread_t::setSchedulingParameters (
 void zmq::thread_t::
   applySchedulingParameters () // to be called in secondary thread context
 {
-    // not implemented
+    if (_thread_priority != ZMQ_THREAD_PRIORITY_DFLT) {
+        const BOOL rc = SetThreadPriority (GetCurrentThread (), _thread_priority);
+        win_assert (rc != 0);
+    }
 }
 
 #ifdef _MSC_VER
